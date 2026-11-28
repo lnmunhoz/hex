@@ -1138,9 +1138,13 @@ fn model_is_available(model: &ModelInfo) -> bool {
 static CACHED_RANKED_CANDIDATES: std::sync::Mutex<Option<(Service, Vec<Model>)>> =
     std::sync::Mutex::new(None);
 
+/// An empty list is not cached: OpenCode lists its providers' models as it
+/// loads them, so a catalog read too early would otherwise stop every later
+/// generation from trying a ranked model until Hex restarts.
 fn cache_ranked_candidates(service: &Service, catalog: &ModelCatalog) {
+    let candidates = catalog.ranked_candidates(None);
     if let Ok(mut guard) = CACHED_RANKED_CANDIDATES.lock() {
-        *guard = Some((service.clone(), catalog.ranked_candidates(None)));
+        *guard = (!candidates.is_empty()).then(|| (service.clone(), candidates));
     }
 }
 
@@ -2683,6 +2687,21 @@ mod tests {
                 .as_ref()
                 .is_some_and(|(cached, _)| *cached == service),
             "a cancelled catalog lookup must not cache its result"
+        );
+    }
+
+    /// A catalog read while OpenCode is still loading lists no ranked model;
+    /// caching that would skip the ranked models until Hex restarts.
+    #[test]
+    fn an_empty_ranked_list_is_not_cached() {
+        let service = crate::desktop::opencode_service::tests::fixture("http://127.0.0.1:9/");
+        cache_ranked_candidates(&service, &build_model_catalog(Vec::new(), None));
+        let cached = CACHED_RANKED_CANDIDATES.lock().unwrap();
+        assert!(
+            !cached
+                .as_ref()
+                .is_some_and(|(cached, _)| *cached == service),
+            "an empty ranked list must not be cached"
         );
     }
 
