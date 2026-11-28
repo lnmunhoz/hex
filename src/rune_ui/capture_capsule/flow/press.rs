@@ -24,6 +24,13 @@ impl Flow {
         }
     }
 
+    /// The capture shortcut pastes: the finished capsule offers Paste and no
+    /// list is open (an open list keeps the shortcut for its search).
+    pub(super) fn shortcut_pastes(&self) -> bool {
+        self.paste_bundle().is_some()
+            && !matches!(&self.phase, Phase::Routed(Routed { open: Some(_), .. }))
+    }
+
     /// What a click on `id` does: the action for the host, after moving
     /// the capsule as the click shows.
     pub(crate) fn click(&mut self, id: super::super::surface::Id, now: f64) -> Vec<Action> {

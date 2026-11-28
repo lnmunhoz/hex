@@ -697,8 +697,11 @@ The capsule                              // capture.capsule (rune_ui/capture_cap
 │   │   shortcut again opens the searchable Send-to list whose footer carries
 │   │   `All rules…` opening Settings › Annotate › Auto-send rules). Once search
 │   │   is already open, pressing the shortcut again starts a new recording.
-│   │   Clipboard-only (no sessions) and unreachable capsules never claim the
-│   │   shortcut. Nothing sends until picked; `Shift`-click in the list still
+│   │   While the capsule shows Paste with no list open (clipboard-only,
+│   │   unreachable, or no suggestion), pressing the shortcut again pastes, as
+│   │   Paste does; once pasted, the next press records anew (`flow`
+│   │   `the_capture_shortcut_pastes_while_paste_shows`). Nothing sends until
+│   │   picked; `Shift`-click in the list still
 │   │   saves a rule.
 │   ├── Queued (`RouteDelivery::Queued`) -> `[thumb] Queued  [⏱ X  ⌄]  ✕`
 │   │   naming the target session, with the hover tooltip carrying `why`, and `⌄`

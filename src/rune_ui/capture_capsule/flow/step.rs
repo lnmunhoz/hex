@@ -149,6 +149,10 @@ impl Flow {
             }
             return actions;
         }
+        // The capture shortcut while Paste shows does what Paste does.
+        if input == Input::Record && self.shortcut_pastes() {
+            return self.press(super::super::surface::Id::Paste, now);
+        }
         let phase = std::mem::replace(&mut self.phase, Phase::Hidden);
         self.phase = match (phase, input) {
             (_, Input::Stage(stage)) => match stage {

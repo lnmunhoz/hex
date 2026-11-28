@@ -1260,6 +1260,11 @@ impl Flow {
                     search: self.aimed,
                 }
             }),
+            // Paste on the capsule: the capture shortcut pastes it.
+            _ if self.shortcut_pastes() => Some(CapsuleKeys::Suggest {
+                cycle: false,
+                search: false,
+            }),
             Phase::Routed(routed) if routed.compact_searchable() => Some(CapsuleKeys::Suggest {
                 cycle: false,
                 search: false,
@@ -3454,7 +3459,15 @@ mod tests {
             assert!(shown.paste, "{why}");
             assert!(shown.inspect, "{why}");
             assert_eq!(shown.ask, None, "{why}");
-            assert_eq!(flow.keys(), None, "{why}");
+            // Paste shows, so the capture shortcut is Paste's.
+            assert_eq!(
+                flow.keys(),
+                Some(crate::capture_host::CapsuleKeys::Suggest {
+                    cycle: false,
+                    search: false,
+                }),
+                "{why}"
+            );
         }
 
         // A saved folder rule that tried to send while OpenCode isn't running
@@ -3972,7 +3985,7 @@ mod tests {
     }
 
     #[test]
-    fn clipboard_only_and_unreachable_capsules_never_claim_the_shortcut() {
+    fn clipboard_only_and_unreachable_capsules_without_a_capture_never_claim_the_shortcut() {
         let mut clipboard_only = Flow::new();
         clipboard_only.input(Input::Routed(Route::Nothing { recent: Vec::new() }), 0.0);
         assert_eq!(clipboard_only.keys(), None);
@@ -3993,5 +4006,59 @@ mod tests {
         assert_eq!(unreachable.keys(), None);
         assert!(unreachable.input(Input::Record, 0.5).is_empty());
         assert!(done(&unreachable, 0.5).open.is_none());
+    }
+
+    #[test]
+    fn the_capture_shortcut_pastes_while_paste_shows() {
+        use crate::capture_host::CapsuleKeys;
+        let claims = Some(CapsuleKeys::Suggest {
+            cycle: false,
+            search: false,
+        });
+        let routes = [
+            None,
+            Some(Route::Nothing { recent: Vec::new() }),
+            Some(Route::Unreachable {
+                why: "OpenCode isn't running".into(),
+            }),
+        ];
+        for route in routes {
+            let mut flow = Flow::new();
+            flow.input(
+                Input::Written {
+                    bundle: "shown.scrawl".into(),
+                    routing: route.is_some(),
+                },
+                0.0,
+            );
+            if let Some(route) = route.clone() {
+                flow.input(Input::Routed(route), 0.1);
+            }
+            assert!(done(&flow, 0.2).paste, "{route:?}");
+            assert_eq!(flow.keys(), claims, "{route:?}");
+            assert_eq!(
+                flow.input(Input::Record, 0.3),
+                [Action::Paste("shown.scrawl".into())],
+                "{route:?}"
+            );
+            // Pasted once: the capsule lets the shortcut go, so the next
+            // press records anew.
+            assert_eq!(flow.keys(), None, "{route:?}");
+            assert!(flow.input(Input::Record, 0.4).is_empty(), "{route:?}");
+        }
+
+        // A suggestion hides Paste: the shortcut still opens the search.
+        let mut guessed = Flow::new();
+        guessed.input(
+            Input::Written {
+                bundle: "guessed.scrawl".into(),
+                routing: true,
+            },
+            0.0,
+        );
+        guessed.input(Input::Routed(guess()), 0.1);
+        assert!(!done(&guessed, 0.2).paste);
+        assert!(guessed.input(Input::Record, 0.3).is_empty());
+        assert!(done(&guessed, 0.3).open.is_some());
     }
 }
